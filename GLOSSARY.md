@@ -118,6 +118,12 @@ know in a paragraph, a field character with no field, a second `w:body`. An anom
 never fails the read, and it exists so that an agent is told about content it cannot see.
 *Avoid:* warning (for this sense), error (an error refuses the input).
 
+**Link.** A hyperlink: a `w:hyperlink` element or a `HYPERLINK` field, with the text it covers
+and the place it points to. That place is an address (a web page, a mail address, or another file,
+given by an absolute or a relative path) or an anchor, a bookmark in the same document. The `link`
+operation adds, changes and removes a `w:hyperlink`; a `HYPERLINK` field is listed and never edited.
+*Avoid:* URL (for an address that is a file path).
+
 **Unit.** One note or one comment of a notes or comments story. The scan reads each unit as a
 story of its own blocks, so a field that is open at the end of one does not carry into the next.
 *Avoid:* entry (reserved for the ZIP record).

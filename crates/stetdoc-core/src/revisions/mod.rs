@@ -86,6 +86,7 @@ pub(crate) mod index;
 mod insert_run;
 mod join;
 mod keep;
+pub(crate) mod link_op;
 pub(crate) mod links;
 mod lists;
 mod markers;

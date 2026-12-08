@@ -12,6 +12,7 @@ Each tool is a command of the [CLI](cli.md), and each description is the one `to
 | [`inspect`](#inspect) | Show a block's effective formatting and where it comes from, or the styles, numbering or sections. | `input` (required), `target` (required) |
 | [`edit`](#edit) | Change a .docx in one call: all its operations and comments together, applied all or none. A refused call changes nothing and says why, so never dry-run first. Refs (p42, t3, c3) come from view. A .docx needs no base, unpack, pack or check: it goes to NAME.edited.docx unless output or in_place says where, and it is validated as written. Op fields: skills_get name operations. For text changes or comments, replace and comment need no refs. | `input` (required), `author`, `base`, `batch`, `date`, `detail`, `dry_run`, `in_place`, `manual`, `manual_color`, `no_track`, `ops`, `ops_file`, `output`, `quotes`, `scope` |
 | [`replace`](#replace) | Replace text in a .docx as tracked changes in one call, no refs needed: put every change in pairs. Each old must be in the document once, or nothing is written and the error lists each place: retry with all: true for every one, a range, or a longer old. Empty new deletes. Goes to NAME.edited.docx unless output or in_place; it is validated as written, so no check or dry run is needed. | `input` (required), `pairs` (required), `all`, `author`, `clause`, `date`, `detail`, `dry_run`, `expect`, `ignore_case`, `in_place`, `manual`, `manual_color`, `output`, `quotes`, `range` |
+| [`relink`](#relink) | Point links in a .docx to another address as tracked changes in one call, no refs needed: put each old address and its new one in pairs. A file path, absolute or relative to the document, is written as Word writes a link. Each old must be linked once, or nothing is written and the error lists each link: retry with all: true for every one, or a range. Goes to NAME.edited.docx unless output or in_place. | `input` (required), `pairs` (required), `all`, `author`, `clause`, `date`, `detail`, `dry_run`, `expect`, `in_place`, `manual`, `manual_color`, `output`, `range` |
 | [`comment`](#comment) | Comment on text in a .docx in one call, no refs needed: anchor and text for one, comments for several, all or none. Each anchor must be there once, as for replace (all: true for every one). Goes to NAME.edited.docx unless output or in_place. To reply or resolve, use edit. | `input` (required), `all`, `anchor`, `author`, `clause`, `comments`, `date`, `detail`, `dry_run`, `expect`, `ignore_case`, `in_place`, `output`, `quotes`, `range`, `text` |
 | [`compare`](#compare) | Write a redline of two documents as tracked changes. | `original` (required), `output` (required), `revised` (required), `author`, `date` |
 | [`check`](#check) | Only for a .docx stetdoc did not write, or hand edits of a working copy: stetdoc validates what it writes. | `input` (required), `all`, `author`, `date`, `strict` |
@@ -123,6 +124,27 @@ Replace text in a .docx as tracked changes in one call, no refs needed: put ever
 | `manual_color` | boolean | no | As manual, in red and blue. |
 | `output` | string | no | The .docx to write, instead of NAME.edited.docx. |
 | `quotes` | one of `match`, `as-typed` | no | Quotes. Default `match`. |
+| `range` | string | no | Look only in these blocks, such as p40..p60. |
+
+## `relink`
+
+Point links in a .docx to another address as tracked changes in one call, no refs needed: put each old address and its new one in pairs. A file path, absolute or relative to the document, is written as Word writes a link. Each old must be linked once, or nothing is written and the error lists each link: retry with all: true for every one, or a range. Goes to NAME.edited.docx unless output or in_place.
+
+| Argument | Type | Required | Meaning |
+|---|---|---|---|
+| `input` | string | yes | The .docx, or a working copy. |
+| `pairs` | array of `{new, old}` | yes | Each old address and the new address its links point to. |
+| `all` | boolean | no | Point every link to each old address to its new one. |
+| `author` | string | no | The author, if not the server's. |
+| `clause` | array of strings | no | Look only in these clauses, such as 11.1. |
+| `date` | string | no | YYYY-MM-DDTHH:MM:SS. |
+| `detail` | boolean | no | The whole receipt, not a summary of about 2 KB. |
+| `dry_run` | boolean | no | Write nothing. Rarely needed: a refusal writes nothing. |
+| `expect` | integer | no | Every link to old, only if there are exactly N. |
+| `in_place` | boolean | no | Write back to the input: only a file the user asked to update or this task wrote. |
+| `manual` | boolean | no | Strike and underline, not tracked: only if the user asks. |
+| `manual_color` | boolean | no | As manual, in red and blue. |
+| `output` | string | no | The .docx to write, instead of NAME.edited.docx. |
 | `range` | string | no | Look only in these blocks, such as p40..p60. |
 
 ## `comment`

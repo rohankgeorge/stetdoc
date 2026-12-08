@@ -58,6 +58,7 @@ impl Document {
     pub fn lookup(&self, query: &str) -> Result<Lookup, StetError>;   // defined terms, cross-references
     pub fn occurrences(&self, needle: &str, scope: &Scope) -> Result<Occurrences, StetError>;   // where a text is, as `find` matches
     pub fn occurrences_ignoring_case(&self, needle: &str, scope: &Scope) -> Result<Occurrences, StetError>;   // the same, any case
+    pub fn links(&self, scope: &Scope) -> Result<Links, StetError>;   // every hyperlink, with its text and address
     pub fn check(&self) -> CheckReport;
     pub fn check_pending(&self, pending: Option<ReadableFiles>, stamp: Option<Stamp>, strict: bool)
         -> Result<CheckResult, StetError>;                       // everything `stetdoc check` prints, and its exit status
@@ -82,6 +83,9 @@ pub fn compare(original: Vec<u8>, revised: Vec<u8>, options: &CompareOptions)
     -> Result<Compared, StetError>;                    // Compared { document, receipt }
 pub fn capabilities() -> Capabilities;
 pub fn json_schema() -> String;                        // one JSON Schema document for every public type
+pub fn link_address(given: &str) -> String;            // a web address, file path or relative path, as a link stores it
+pub fn same_link_address(a: &str, b: &str) -> bool;    // two link addresses name the same target
+pub fn link_file_path(address: &str) -> Option<String>;   // the file a link address points at, if it names one
 
 impl Edit {
     pub fn ops(batch: Batch, stamp: Stamp) -> Edit;               // operations
@@ -321,13 +325,13 @@ reading" file to exist.
 | `numbering` | Clause numbers | `StoryNumbers::{build, clause_number, full_context, notes_at}` | `numbering/counters.rs` |
 | `refs` | Ref allocation, namespaces, base tokens, stability | `RefTable::{resolve, allocate, tombstone, rebind, merge, persist, restore}`, `BaseToken` | `refs/table.rs` |
 | `state` | Committed state, staging and derived caches | `State`, `PartsView`, `Tx::{part_mut, add_relationship, remove_relationships, touch, retire, rebind, merge, edited_clones, commit, discard}`, `State::{cascade, numbers, opened_bytes, opened_source}`, `PartsView::{content_type, cascade, numbers, sites, site, cascade_deps, numbers_deps}`, `SiteHandle` | `state/mod.rs` |
-| `revisions` | Every revision shape Word writes; accept and reject | `Compiler::{replace_text, set_props, insert_block, delete_block, split_block, merge_blocks, insert_row, insert_field, place_markers, …}`, `resolve(tx, &mut ChangeIndex, &[Step])`, `changes` | `revisions/mod.rs` |
+| `revisions` | Every revision shape Word writes; accept and reject | `Compiler::{replace_text, set_props, set_link, insert_block, delete_block, split_block, merge_blocks, insert_row, insert_field, place_markers, …}`, `resolve(tx, &mut ChangeIndex, &[Step])`, `changes` | `revisions/mod.rs` |
 | `comments` | Writing comments and deleting notes | `add`, `reply`, `set_resolved`, `edit`, `delete`, `reconcile`, `delete_note` | `comments/add.rs` |
 | `threads` | Comments, threads, anchors and the consistency of the comment parts | `Threads::{of, comments, threads, comment, thread_of, covered_text, counts}`, `audit` | `threads/read.rs` |
 | `index` | Clauses, defined terms and cross-references | `PartsView::{doc_index, edges, bookmarks, xref}` and their `_in` forms for a mode, `Index::{clauses, clause_of, resolve_clause, definitions, terms}`, `Edges::{outbound, inbound, all}`, `lookup`, `blocks_using` | `index/mod.rs` |
 | `check` | Validity under the no-new-violations rule, and the findings of a check | `edit(&Tx, &Declared) -> Result<Verified, StetError>`, `document(&PartsView) -> CheckReport`, `scan_unit(&SpanTree, NodeId)`, `scan_part(&SpanTree)`, `unit_keys(&PartsView, &BlockKey)`, `undeclared(&PartsView, PartId)` | `check/mod.rs` |
 | `ops` | Operations into compiler calls, and the two syntaxes of a batch | `apply(&Batch, &mut Tx) -> Result<Applied, StetError>`, `Batch::{parse, to_json, to_block}`, `validate::batch`, the quote policy | `ops/mod.rs`, then any `ops/<name>.rs` |
-| `projection` | Rendering, selection, paging, parsing edited files | `view(&State, &ViewSpec) -> View`, `render_files`, `render_blocks`, `lookup`, `render_lookup`, `files::to_batch(&State, &ReadableFiles, &Limits) -> Planned` | `projection/model.rs` |
+| `projection` | Rendering, selection, paging, parsing edited files | `view(&State, &ViewSpec) -> View`, `render_files`, `render_blocks`, `lookup`, `render_lookup`, `links`, `files::to_batch(&State, &ReadableFiles, &Limits) -> Planned` | `projection/model.rs` |
 | `compare` | Original and revised into a redline state | `prepare(original, revised, &Limits, &RevStamp) -> Prepared`, `redline(&Prepared, &RevStamp) -> Redline` (the open transaction and a `CompareReceipt`, which `document` checks with the foreign origins and commits) | `compare/mod.rs` |
 | `document` | The public handle and orchestration, the working copy and how it is written | the public interface, `WorkingCopy::{pending_files, write_plan, recover}` | `document/mod.rs` |
 | `fuzz` | The entry points of the fuzz targets, behind the `fuzzing` feature | `package(&[u8])`, `xml(&[u8])`, `batch(&[u8])`, `files(&[u8])` | `fuzz/package_laws.rs` |

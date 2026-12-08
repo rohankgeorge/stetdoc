@@ -50,6 +50,11 @@ pub enum Command {
     /// Replace text in one step, as tracked changes or, with --manual, as manual markup: each OLD, found once in the document
     /// as it reads now, becomes NEW.
     Replace(ReplaceArgs),
+    /// Point links to a new address.
+    ///
+    /// In one step, as tracked changes or, with --manual, as manual markup: each link to OLD, found once in the document as
+    /// it reads now, points to NEW.
+    Relink(RelinkArgs),
     /// Comment on text in one step: the comment is anchored to ANCHOR, found once in the document as it reads now.
     Comment(CommentArgs),
     /// Write a redline of the differences between two documents as tracked changes.
@@ -326,6 +331,52 @@ pub struct ReplaceArgs {
     pub manual_color: bool,
     #[command(flatten)]
     pub find: FindArgs,
+}
+
+/// `stetdoc relink`.
+#[derive(Debug, Args)]
+pub struct RelinkArgs {
+    /// A working copy, or a .docx. A .docx is written to NAME.edited.docx beside it, unless -o or --in-place says where.
+    pub input: PathBuf,
+    /// OLD and NEW addresses, as many pairs as you like, applied together or not at all. OLD matches a link's address with
+    /// %20 and a space the same, \ and / the same, file:/// or none, and a drive letter in either case; it must be there once
+    /// (see --all and --expect). NEW is a web address, an absolute path, or a path relative to the document's folder, written
+    /// as Word writes a link. Put -- before the pairs when an address starts with -.
+    #[arg(value_name = "OLD NEW", num_args = 2.., required = true)]
+    pub pairs: Vec<String>,
+    /// Point every link to each OLD to its NEW, and say how many.
+    #[arg(long, conflicts_with = "expect")]
+    pub all: bool,
+    /// Point every link to each OLD to its NEW, and only if there are exactly N of each.
+    #[arg(long, value_name = "N")]
+    pub expect: Option<u32>,
+    /// Mark the changes by hand, not as tracked changes: the old link stays, struck through, and the new link follows it,
+    /// underlined, as plain formatting with no revision.
+    #[arg(long)]
+    pub manual: bool,
+    /// As --manual, with the old link also red and the new link also blue.
+    #[arg(long)]
+    pub manual_color: bool,
+    /// Look only in these blocks, such as p40..p60, or p40 for p40 to the end of its story.
+    #[arg(long, value_name = "REFS")]
+    pub range: Option<String>,
+    /// Look only in this clause and the blocks under it, as view --clause names it, such as 11.1 or "Article III".
+    /// Repeat it to look in several clauses.
+    #[arg(long, value_name = "CLAUSE", action = clap::ArgAction::Append)]
+    pub clause: Vec<String>,
+    /// With a .docx, the .docx to write, instead of NAME.edited.docx beside the input. It must not be the input:
+    /// --in-place writes back to it.
+    #[arg(short, long, value_name = "DOCX")]
+    pub output: Option<PathBuf>,
+    /// With a .docx, write the result back to it, atomically, and only if no one changed it meanwhile. A working copy needs
+    /// no flag: the edit always writes it.
+    #[arg(long)]
+    pub in_place: bool,
+    /// Show the receipt, and write nothing. A .docx needs neither -o nor --in-place for it.
+    #[arg(long)]
+    pub dry_run: bool,
+    #[command(flatten)]
+    pub stamp: StampArgs,
 }
 
 /// `stetdoc comment`.

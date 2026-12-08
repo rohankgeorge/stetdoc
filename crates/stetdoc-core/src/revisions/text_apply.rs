@@ -25,7 +25,11 @@ impl Compiler<'_, '_> {
         piece: &Piece,
         range: &Range<usize>,
     ) -> Result<(), StetError> {
-        if !self.tracked() && piece.instr.is_none() && self.untracked_in_place(p, starts, piece)? {
+        if !self.tracked()
+            && piece.instr.is_none()
+            && piece.link.is_none()
+            && self.untracked_in_place(p, starts, piece)?
+        {
             return Ok(());
         }
         let map = &p.map;
@@ -130,7 +134,9 @@ impl Compiler<'_, '_> {
                 .and_then(|f| parent_of(tree, f))
                 .is_some_and(|ppr| is_w(&tree.node_ref(ppr), "pPr"))
         };
-        if let Some(instr) = &piece.instr {
+        if let Some(link) = &piece.link {
+            self.place_link(&p.part, boundary, link)?;
+        } else if let Some(instr) = &piece.instr {
             self.place_field(&p.part, boundary, (format, from_mark), instr, &piece.with)?;
         } else {
             let run = if from_mark {

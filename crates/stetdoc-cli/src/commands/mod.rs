@@ -14,6 +14,7 @@ mod lookup;
 pub mod mcp;
 mod others;
 mod pack;
+mod relink;
 mod replace;
 mod skills;
 mod unpack;
@@ -32,6 +33,7 @@ pub fn run(command: &Command) -> Result<Outcome, Failure> {
         Command::Inspect(args) => inspect::run(args),
         Command::Edit(args) => edit::run(args),
         Command::Replace(args) => replace::run(args),
+        Command::Relink(args) => relink::run(args),
         Command::Comment(args) => comment::run(args),
         Command::Compare(args) => compare::run(args),
         Command::Check(args) => check::run(args),

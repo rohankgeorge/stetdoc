@@ -124,6 +124,7 @@ pub const NAMES: &[&str] = &[
     "set",
     "row",
     "xref",
+    "link",
     "comment",
     "reply",
     "resolve",
