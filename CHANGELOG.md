@@ -12,6 +12,9 @@ All notable changes to stetdoc are recorded here. The format follows
 - `stetdoc skills get operations` describes an optional field that reads the same in three or more operations (`find`,
   `occurrence`, `start`, `end`) once, under Shared fields, and each operation names the shared fields it takes. The part
   was 12 bytes under its 24,000-byte limit, and this keeps it within one tool output as operations are added.
+- The scope guard does not count a namespace declaration added to a story part's root as a change of its frame, since it
+  changes the meaning of no name the part had. A scoped `link` adds one when the document declared no relationships
+  namespace. A declaration removed or changed still counts.
 
 ## [0.9.6] - 2026-11-30
 
