@@ -22,7 +22,12 @@ pub enum Wanted {
 
 /// The scope the flags give.
 pub fn scope(args: &FindArgs) -> Result<Scope, Failure> {
-    if let Some(range) = &args.range {
+    scope_of(args.range.as_ref(), &args.clause)
+}
+
+/// The scope of --range and --clause.
+pub fn scope_of(range: Option<&String>, clause: &[String]) -> Result<Scope, Failure> {
+    if let Some(range) = range {
         let (from, to) = match range.split_once("..") {
             Some((from, to)) => (from.trim().to_string(), Some(to.trim().to_string())),
             None => (range.trim().to_string(), None),
@@ -35,8 +40,8 @@ pub fn scope(args: &FindArgs) -> Result<Scope, Failure> {
         }
         return Ok(Scope::Range { from, to });
     }
-    if !args.clause.is_empty() {
-        return Ok(Scope::Clause(args.clause.clone()));
+    if !clause.is_empty() {
+        return Ok(Scope::Clause(clause.to_vec()));
     }
     Ok(Scope::Auto)
 }

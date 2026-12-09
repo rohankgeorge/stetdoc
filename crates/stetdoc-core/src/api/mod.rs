@@ -28,6 +28,7 @@ pub(crate) mod error;
 pub(crate) mod files;
 pub(crate) mod inspect;
 pub(crate) mod limits;
+pub(crate) mod link;
 pub(crate) mod lookup;
 pub(crate) mod occurrence;
 pub(crate) mod op;

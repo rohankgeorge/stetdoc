@@ -363,6 +363,24 @@ payload! {
     }
 }
 
+payload_within! {
+    /// Puts a hyperlink on text, changes where a hyperlink points, or removes one and keeps its text (decision 0032). The range
+    /// names text inside one link, which then acts on the whole link, or text in no link, which becomes one. Exactly one of
+    /// `url`, `anchor` and `remove`.
+    LinkOp {
+        /// The paragraph.
+        r#ref: String,
+        ; opt
+        /// The new address: a web or mail address, a `file:` URI, or a path to a file, absolute or relative to the document's
+        /// folder.
+        url: String,
+        /// The new target inside the document: the name of a bookmark.
+        anchor: String,
+        /// Remove the link and keep its text.
+        remove: bool,
+    }
+}
+
 payload! {
     /// Replies to a comment thread. A newline in `text` is a paragraph break.
     ReplyOp {
@@ -456,6 +474,8 @@ pub enum Op {
     Row(RowOp),
     /// Insert a cross-reference.
     Xref(XrefOp),
+    /// Add, change or remove a hyperlink.
+    Link(LinkOp),
     /// Add a comment.
     Comment(CommentOp),
     /// Reply to a comment.

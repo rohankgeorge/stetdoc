@@ -46,6 +46,7 @@ mod write_plan;
 use crate::api::error::{ErrorCode, StetError};
 use crate::api::files::ReadableFiles;
 use crate::api::limits::Limits;
+use crate::api::link::Links;
 use crate::api::lookup::Lookup;
 use crate::api::occurrence::Occurrences;
 use crate::api::options::OpenOptions;
@@ -158,6 +159,13 @@ impl Document {
         Ok(found)
     }
 
+    /// Every link in the paragraphs of `scope`, in document order: its paragraph's ref, its characters in the Final text, its
+    /// text, and the address or bookmark it points at. A `HYPERLINK` field is listed and marked as one. `scope` selects as for
+    /// `occurrences`. Each link's ref, `start` and `end` name it in a `link` operation of a batch against `base()`.
+    pub fn links(&self, scope: &Scope) -> Result<Links, StetError> {
+        projection::links(&self.state, scope)
+    }
+
     /// Every place `needle` is in the paragraphs of `scope`, as an operation's `find` matches it: in the Final text, exactly,
     /// or with curly and straight quotes taken as the same when nothing matches exactly. `Scope::Auto` is the body, the
     /// notes and the headers and footers; `Range`, `Clause` and `Story` select as a view does, and any other scope is
@@ -235,6 +243,8 @@ mod tests_edit_insert_format;
 mod tests_edit_last_mark;
 #[cfg(test)]
 mod tests_edit_last_mark_matrix;
+#[cfg(test)]
+mod tests_edit_link;
 #[cfg(test)]
 mod tests_edit_lone_cell;
 #[cfg(test)]

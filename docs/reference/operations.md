@@ -2,7 +2,7 @@
 
 # Operations reference
 
-There are 20 operations. A batch names the base token it was written against and lists operations, which apply completely or not at all. Every operation is a JSON object with an `op` field, and an unknown field is refused. A range inside a paragraph is `find` (which must match once, or `occurrence` says which match) or `start` and `end` (offsets in the paragraph's Final text, in Unicode scalar values unless the edit asks for UTF-16 units), or nothing for the whole paragraph.
+There are 21 operations. A batch names the base token it was written against and lists operations, which apply completely or not at all. Every operation is a JSON object with an `op` field, and an unknown field is refused. A range inside a paragraph is `find` (which must match once, or `occurrence` says which match) or `start` and `end` (offsets in the paragraph's Final text, in Unicode scalar values unless the edit asks for UTF-16 units), or nothing for the whole paragraph.
 
 ## Refs, matches and offsets
 
@@ -61,6 +61,7 @@ A stanza starts with `@name`. A field is `key: value` on one line, or `key: <<TA
 | [`set`](#set) | Sets any schema property of a paragraph, run, paragraph mark, section, table, row or cell. | yes | yes |
 | [`row`](#row) | Inserts a table row, or deletes one. | yes | yes |
 | [`xref`](#xref) | Inserts a cross-reference to a paragraph: a REF field, which Word recomputes when it updates fields, in place of some text or at an offset. | yes | yes |
+| [`link`](#link) | Adds or changes a hyperlink, or removes it. | yes | yes |
 | [`comment`](#comment) | Adds a comment anchored to a range, or to the whole paragraph. | no | no |
 | [`reply`](#reply) | Replies to a comment thread. | no | no |
 | [`resolve`](#resolve) | Resolves a comment thread, or reopens it. | no | no |
@@ -302,6 +303,27 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes. Give exac
 
 ```json
 {"op":"xref","ref":"p42","find":"4.2","to":"p17"}
+```
+
+## `link`
+
+Adds or changes a hyperlink, or removes it.
+
+Tracked as revisions: yes. Reversible by rejecting what it wrote: yes. Give exactly one of `url`, `anchor`, `remove`.
+
+| Field | Kind | Required | Meaning |
+|---|---|---|---|
+| `ref` | ref | yes | The paragraph. |
+| `url` | text | no | The new address. A web, mail or `file:` address is written as given. An absolute path (`C:\Matters\a.docx`) becomes a `file:///` URI, and a relative path (`../Drafts/a.docx`) a reference Word resolves against the document's folder, percent-encoded. Tracked, the text is deleted and inserted again with the new address. One line. |
+| `anchor` | text | no | The new target inside the document: the name of a bookmark it holds. One line. |
+| `remove` | bool | no | Remove the link and keep its text. |
+| `find` | text | no | The text to act on: inside a link, the whole link; outside every link, this text. Text partly in a link is refused. With no range, the paragraph's only link. It must match once, or `occurrence` says which. |
+| `occurrence` | number | no | Which match of `find` to use, counted from 1. |
+| `start` | number | no | The first character of the range, as an offset in the Final text. Not with `find`. |
+| `end` | number | no | One past the last character of the range, as an offset in the Final text. Not with `find`. |
+
+```json
+{"op":"link","ref":"p42","find":"the request","url":"Drafts/request (draft 2).docx"}
 ```
 
 ## `comment`

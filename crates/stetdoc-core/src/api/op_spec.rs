@@ -338,6 +338,24 @@ op_specs! {
             ("link", Bool, false, "Whether the field is a hyperlink to the target (`\\h`), as Word inserts it by default. True by default.", &[]),
         ],
     }
+    Link {
+        name: "link",
+        summary: "Adds or changes a hyperlink, or removes it.",
+        trackable: true,
+        reversible: true,
+        one_of: ["url", "anchor", "remove"],
+        example: "{\"op\":\"link\",\"ref\":\"p42\",\"find\":\"the request\",\"url\":\"Drafts/request (draft 2).docx\"}",
+        fields: [
+            ("ref", Ref, true, "The paragraph.", &[]),
+            ("url", Text, false, "The new address. A web, mail or `file:` address is written as given. An absolute path (`C:\\Matters\\a.docx`) becomes a `file:///` URI, and a relative path (`../Drafts/a.docx`) a reference Word resolves against the document's folder, percent-encoded. Tracked, the text is deleted and inserted again with the new address. One line.", &[]),
+            ("anchor", Text, false, "The new target inside the document: the name of a bookmark it holds. One line.", &[]),
+            ("remove", Bool, false, "Remove the link and keep its text.", &[]),
+            ("find", Text, false, "The text to act on: inside a link, the whole link; outside every link, this text. Text partly in a link is refused. With no range, the paragraph's only link. It must match once, or `occurrence` says which.", &[]),
+            ("occurrence", Number, false, "Which match of `find` to use, counted from 1.", &[]),
+            ("start", Number, false, "The first character of the range, as an offset in the Final text. Not with `find`.", &[]),
+            ("end", Number, false, "One past the last character of the range, as an offset in the Final text. Not with `find`.", &[]),
+        ],
+    }
     Comment {
         name: "comment",
         summary: "Adds a comment anchored to a range, or to the whole paragraph.",

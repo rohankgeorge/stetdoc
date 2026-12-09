@@ -5,6 +5,7 @@
 //! base's, which a paragraph inserted into the body does too, so this module says what differs in it and which block, if any,
 //! each difference belongs to. A difference between blocks belongs to the first block at or after it, as `owner_entry`
 //! gives a revision there. The root's and the body's own attributes and the body's last section properties belong to no block.
+//! A namespace declaration added to the root is not a difference, because it changes the meaning of no name the base had.
 
 use crate::wordml::{NodeId, SpanTree, Story};
 use std::collections::HashSet;
@@ -40,6 +41,22 @@ fn attributes(tree: &SpanTree, id: NodeId) -> Vec<(&str, &str, &[u8])> {
         .collect();
     list.sort_unstable();
     list
+}
+
+/// True when the root's attributes are the base's but for namespace declarations added to it. A declaration added to the
+/// root binds a prefix that nothing in the base used, since the base's names would not read with an unbound prefix, so it
+/// changes the meaning of no name the base had: an edit adds one for the `r:id` of a new relationship (decision 0032). A
+/// declaration removed or changed, and every other attribute, is a difference.
+fn root_kept(now: &SpanTree, was: &SpanTree, id: NodeId) -> bool {
+    let (has, had) = (attributes(now, id), attributes(was, id));
+    let added = |x: &&(&str, &str, &[u8])| {
+        !had.contains(x)
+            && now.node_ref(id).attrs().any(|a| {
+                (a.namespace(), a.local_name(), a.raw_value()) == **x
+                    && a.is_namespace_declaration()
+            })
+    };
+    had.iter().all(|x| has.contains(x)) && has.iter().filter(|x| !added(x)).count() == had.len()
 }
 
 /// True when the node is the body's section properties or inside them. A revision element there, and the change that owns
@@ -110,10 +127,12 @@ pub(super) fn frame_changes(story: &Story, now: &SpanTree, was: &SpanTree) -> Ve
         if !el.is_dirty() {
             continue;
         }
-        if el.local_name() != old.local_name()
-            || el.namespace() != old.namespace()
-            || attributes(now, id) != attributes(was, id)
-        {
+        let kept = if id == root {
+            root_kept(now, was, id)
+        } else {
+            attributes(now, id) == attributes(was, id)
+        };
+        if el.local_name() != old.local_name() || el.namespace() != old.namespace() || !kept {
             out.push(if id == root || el.local_name() == "body" {
                 FrameChange::Unowned
             } else {
@@ -144,4 +163,34 @@ pub(super) fn frame_changes(story: &Story, now: &SpanTree, was: &SpanTree) -> Ve
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::root_kept;
+    use crate::api::limits::Limits;
+    use crate::wordml::SpanTree;
+
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+    fn root_with(attrs: &str) -> SpanTree {
+        let xml = format!("<w:document xmlns:w=\"{W}\"{attrs}><w:body/></w:document>");
+        SpanTree::parse("test.xml", xml.into_bytes().into(), &Limits::default()).unwrap()
+    }
+
+    #[test]
+    fn only_a_namespace_declaration_added_to_the_root_keeps_its_frame() {
+        let was = root_with("");
+        let id = was.root().id();
+        let declared = root_with(&format!(" xmlns:r=\"{R}\""));
+        assert!(root_kept(&declared, &was, id));
+        assert!(!root_kept(&root_with(" xmlnsHint=\"1\""), &was, id));
+        assert!(!root_kept(
+            &root_with(" w:conformance=\"strict\""),
+            &was,
+            id
+        ));
+        assert!(!root_kept(&was, &declared, id));
+    }
 }

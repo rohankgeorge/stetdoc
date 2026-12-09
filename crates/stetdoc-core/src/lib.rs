@@ -90,12 +90,13 @@ pub use api::error::{ErrorCode, ExitClass, StetError};
 pub use api::files::{NewParagraph, Origin, Place, ReadableFiles, RenderedBlock};
 pub use api::inspect::{InspectItem, Inspection};
 pub use api::limits::Limits;
+pub use api::link::{Link, Links};
 pub use api::lookup::{Hit, Lookup, Reference, Site};
 pub use api::occurrence::{Occurrence, Occurrences};
 pub use api::op::{
-    CommentOp, DeleteCommentOp, DeleteNoteOp, DeleteOp, EditCommentOp, FormatOp, InsertOp, ListOp,
-    MergeOp, NewCell, Op, ParagraphOp, PropSet, ReplaceOp, ReplyOp, ResolveOp, ReviewOp, RowAction,
-    RowOp, SetOp, SplitOp, StyleOp, XrefOp, XrefShow,
+    CommentOp, DeleteCommentOp, DeleteNoteOp, DeleteOp, EditCommentOp, FormatOp, InsertOp, LinkOp,
+    ListOp, MergeOp, NewCell, Op, ParagraphOp, PropSet, ReplaceOp, ReplyOp, ResolveOp, ReviewOp,
+    RowAction, RowOp, SetOp, SplitOp, StyleOp, XrefOp, XrefShow,
 };
 pub use api::op_spec::{FieldKind, FieldSpec, OPS, OpSpec};
 pub use api::options::{CompareOptions, Markup, OffsetUnit, OpenOptions, Quotes};
@@ -114,3 +115,4 @@ pub use api::working_copy::{
     Complement, Recovery, SaveReceipt, Saved, WorkingCopy, WriteOptions, WritePlan, WriteStep,
 };
 pub use document::{Compared, Document, capabilities, compare, json_schema};
+pub use wordml::{link_address, link_file_path, same_link_address};

@@ -16,6 +16,7 @@ use crate::api::error::{ErrorCode, StetError};
 use crate::api::options::Markup;
 use crate::revisions::compiler::Compiler;
 use crate::revisions::diff::{self, Cleanup};
+use crate::revisions::link_op::LinkTo;
 use crate::revisions::outcome::Effect;
 use crate::revisions::types::{PropEdit, PropTarget};
 use crate::wordml::{BlockKey, BlockKind};
@@ -145,6 +146,40 @@ pub(super) fn field(
         block: key.clone(),
         struck: old,
         underlined: result.to_string(),
+    });
+    Ok(effects)
+}
+
+/// The characters `range` of the paragraph's Final text with `to` as their link: as the compiler's `set_link` with revisions;
+/// with manual markup the old text stays, struck through, and the same text goes right after it with the new link, underlined.
+pub(super) fn link(
+    c: &mut Compiler<'_, '_>,
+    cx: &Context<'_>,
+    key: &BlockKey,
+    range: Range<usize>,
+    to: &LinkTo,
+    marked: &mut Vec<Marked>,
+) -> Result<Vec<Effect>, StetError> {
+    if !cx.markup.is_manual() {
+        return Ok(vec![c.set_link(key, range, to, false)?]);
+    }
+    let para = target::paragraph(c.tx(), key, "the paragraph")?;
+    let old: String = para
+        .text
+        .chars()
+        .skip(range.start)
+        .take(range.len())
+        .collect();
+    let (deleted, inserted) = formats(c, cx.markup, key)?;
+    let end = range.end;
+    let mut effects = vec![c.set_link(key, range.clone(), to, true)?];
+    let added = end..end + range.len();
+    effects.push(c.set_props(&run(key, added), &inserted)?);
+    effects.push(c.set_props(&run(key, range), &deleted)?);
+    marked.push(Marked {
+        block: key.clone(),
+        struck: old.clone(),
+        underlined: old,
     });
     Ok(effects)
 }

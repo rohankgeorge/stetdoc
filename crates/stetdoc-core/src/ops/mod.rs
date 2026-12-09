@@ -29,6 +29,7 @@
 mod comments;
 mod context;
 mod insert;
+mod link;
 mod manual;
 mod names;
 mod parse;
@@ -110,6 +111,7 @@ fn label(op: &Op) -> String {
         Op::Set(o) => o.r#ref.clone().unwrap_or_default(),
         Op::Row(o) => o.r#ref.clone(),
         Op::Xref(o) => o.r#ref.clone(),
+        Op::Link(o) => o.r#ref.clone(),
         Op::Comment(o) => o.r#ref.clone(),
         Op::Reply(o) => o.comment.clone(),
         Op::Resolve(o) => o.comment.clone(),
@@ -151,6 +153,7 @@ fn dispatch(
         Op::Merge(o) => text::merge(compiler, cx, base, o),
         Op::Row(o) => insert::row(compiler, cx, base, o),
         Op::Xref(o) => xref::xref(compiler, cx, base, o),
+        Op::Link(o) => link::link(compiler, cx, base, o),
         Op::Format(o) => props::format(compiler, cx, base, o),
         Op::Paragraph(o) => props::paragraph(compiler, base, o),
         Op::Style(o) => props::style(compiler, base, o),

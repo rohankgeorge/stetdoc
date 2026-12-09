@@ -1,4 +1,4 @@
-//! The payloads of each of the twenty operations, for [`super::generate`]: valid ones, edge ones, and a few that must be
+//! The payloads of each of the twenty-one operations, for [`super::generate`]: valid ones, edge ones, and a few that must be
 //! refused, each marked with the codes it may be refused with.
 
 use super::generate::{Gen, MISSING, PAYLOAD, kept_note_marks, plain, q, text, word};
@@ -18,6 +18,7 @@ pub fn fill(g: &mut Gen<'_>, name: &str) {
         "set" => set(g),
         "row" => row(g),
         "xref" => xref(g),
+        "link" => link(g),
         "comment" => comment(g),
         "reply" | "edit-comment" => {
             comment_id(g);
@@ -452,6 +453,38 @@ fn xref(g: &mut Gen<'_>) {
     }
     if g.rng.chance(20) {
         g.field("link", "false");
+    }
+}
+
+/// `link`: a new address, a bookmark that is not there, or a removal, over a range or the paragraph's only link, and now and
+/// then a payload with no destination or two.
+fn link(g: &mut Gen<'_>) {
+    if let Some(p) = g.para_ref() {
+        g.within(&p);
+    }
+    let url = *g
+        .rng
+        .pick(&[
+            "https://example.com/a",
+            "Drafts/request (draft 2).docx",
+            "C:\\Matters\\b.docx",
+            "../Other/c%20d.docx",
+        ])
+        .unwrap_or(&"x.docx");
+    match g.rng.below(10) {
+        0..=5 => g.field("url", q(url)),
+        6 => {
+            g.field("anchor", q("_NoSuchBookmark"));
+            g.refuse(MISSING);
+        }
+        7 | 8 => g.field("remove", "true"),
+        _ => {
+            if g.rng.chance(50) {
+                g.field("url", q(url));
+                g.field("remove", "true");
+            }
+            g.refuse(PAYLOAD);
+        }
     }
 }
 

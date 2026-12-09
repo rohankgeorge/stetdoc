@@ -2,9 +2,10 @@
 //! (`r:id`). When an edit removes the last element that uses a hyperlink relationship (an emptied link that went, a
 //! paragraph deleted untracked, a tracked deletion that was accepted), the relationship goes too, so the part keeps no
 //! relationship that nothing uses. Only an external address (`TargetMode="External"`) is cleaned up: a hyperlink relationship
-//! whose mode is `Internal`, written or left out, names a part of the package and stays (issue #42). A relationship that nothing
-//! used before the edit is left as it was, and so is every relationship of another type: a hyperlink's external address is the
-//! only target this cleans up.
+//! whose mode is `Internal`, written or left out, names a part of the package and stays (issue #42). A relationship the edit
+//! added goes too when nothing uses it at the end, as when one edit points a link to B and then to C. A relationship that the
+//! part held and nothing used before the edit is left as it was, and so is every relationship of another type: a hyperlink's
+//! external address is the only target this cleans up.
 
 use super::names::{R_S, R_T};
 use crate::api::error::StetError;
@@ -35,8 +36,9 @@ fn in_use(tree: &SpanTree) -> HashSet<String> {
     out
 }
 
-/// Removes the external hyperlink relationships of the parts `tx` edited whose last use the transaction removed: the part used
-/// them before the transaction and uses them no more. Returns the names of the relationships parts it rewrote.
+/// Removes the external hyperlink relationships of the parts `tx` edited whose last use the transaction removed (the part used
+/// them before the transaction and uses them no more) and those the transaction added and does not use. Returns the names of
+/// the relationships parts it rewrote.
 pub(crate) fn drop_unused_link_rels(tx: &mut Tx<'_>) -> Result<Vec<String>, StetError> {
     let mut rewritten = Vec::new();
     for name in tx.edited_clones() {
@@ -66,9 +68,10 @@ pub(crate) fn drop_unused_link_rels(tx: &mut Tx<'_>) -> Result<Vec<String>, Stet
                 continue;
             };
             let before = in_use(base.tree(base_id)?);
+            let held: HashSet<String> = base.rels(base_id)?.iter().map(|r| r.id.clone()).collect();
             unused
                 .into_iter()
-                .filter(|l| before.contains(l))
+                .filter(|l| before.contains(l) || !held.contains(l))
                 .collect::<Vec<String>>()
         };
         if gone.is_empty() {

@@ -1,7 +1,8 @@
 //! The `trycmd` cases of the `stetdoc` binary: `tests/cmd/*.toml` (one command each), `tests/cmd/*.trycmd` (sessions), and
 //! the examples of the CLI reference in `doc/*.md`, which `docs/reference/cli.md` includes, so every example in it runs.
 //!
-//! A document may not be committed, so each case's `<name>.in/` gets `contract.docx` and `revised.docx`, built by the
+//! A document may not be committed, so each case's `<name>.in/` gets `contract.docx`, `revised.docx`, `tracked.docx` and
+//! `links.docx`, built by the
 //! testkit, before the cases run, and an empty `<name>.out/` so that every case runs in a sandbox. Both are ignored by git.
 //! The date of every stamp is fixed with `STETDOC_DATE`. To update the expected output of a case after an intended
 //! change, run `TRYCMD=overwrite cargo test -p stetdoc --test cli` and review the diff.
@@ -17,7 +18,10 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use stetdoc_testkit::fixtures::{contract, parts, zip::Zip};
+use stetdoc_testkit::fixtures::{
+    contract, parts,
+    zip::{Entry, Zip},
+};
 
 /// The revised version of the contract: two words changed in `p4` and a sentence added to `p5`.
 fn revised() -> Vec<u8> {
@@ -37,11 +41,52 @@ fn tracked() -> Vec<u8> {
     Zip::new(parts::entries_doc(&doc)).build()
 }
 
+/// An index whose links point to drafts: `p1` and `p3` to the first draft of the request, by a relative path, and `p2` to a
+/// web page.
+fn links() -> Vec<u8> {
+    let link = |id: &str, text: &str| {
+        format!(
+            r#"<w:hyperlink r:id="{id}" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t xml:space="preserve">{text}</w:t></w:r></w:hyperlink>"#
+        )
+    };
+    let run = |text: &str| format!(r#"<w:r><w:t xml:space="preserve">{text}</w:t></w:r>"#);
+    let body = format!(
+        "<w:p>{}{}</w:p><w:p>{}{}</w:p><w:p>{}{}</w:p>",
+        run("Request: "),
+        link("rId90", "the information request"),
+        run("Guidance: "),
+        link("rId91", "the regulator's page"),
+        run("Annexure: "),
+        link("rId92", "the request, Part C")
+    );
+    let doc = parts::Doc::new()
+        .root_attrs(
+            r#" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#,
+        )
+        .body(&body)
+        .bytes();
+    let rel = |id: &str, url: &str| {
+        format!(
+            r#"<Relationship Id="{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="{url}" TargetMode="External"/>"#
+        )
+    };
+    let rels = format!(
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{}{}{}</Relationships>"#,
+        rel("rId90", "Drafts/request%20(draft%201).docx"),
+        rel("rId91", "https://example.com/guidance"),
+        rel("rId92", "Drafts/request%20(draft%201).docx")
+    );
+    let mut entries = parts::entries_doc(&doc);
+    entries.push(Entry::new("word/_rels/document.xml.rels", rels));
+    Zip::new(entries).build()
+}
+
 /// Gives every case its fixtures and a sandbox.
 fn stage(root: &Path, extensions: &[&str]) {
     let contract = contract::package();
     let revised = revised();
     let tracked = tracked();
+    let links = links();
     for entry in fs::read_dir(root).unwrap() {
         let path = entry.unwrap().path();
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -53,6 +98,7 @@ fn stage(root: &Path, extensions: &[&str]) {
         fs::write(input.join("contract.docx"), &contract).unwrap();
         fs::write(input.join("revised.docx"), &revised).unwrap();
         fs::write(input.join("tracked.docx"), &tracked).unwrap();
+        fs::write(input.join("links.docx"), &links).unwrap();
         fs::create_dir_all(path.with_extension("out")).unwrap();
     }
 }

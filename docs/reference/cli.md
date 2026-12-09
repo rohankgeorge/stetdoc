@@ -16,6 +16,7 @@ Every command takes `--json`, which prints the result, or the error, as JSON on 
 | [`stetdoc inspect`](#stetdoc-inspect) | Show the effective formatting of a block and where each value comes from, or the styles, lists or sections |
 | [`stetdoc edit`](#stetdoc-edit) | Apply a batch of operations, read from stdin or --ops, to a working copy or a .docx |
 | [`stetdoc replace`](#stetdoc-replace) | Replace text in one step, as tracked changes or, with --manual, as manual markup: each OLD, found once in the document as it reads now, becomes NEW |
+| [`stetdoc relink`](#stetdoc-relink) | Point links to a new address |
 | [`stetdoc comment`](#stetdoc-comment) | Comment on text in one step: the comment is anchored to ANCHOR, found once in the document as it reads now |
 | [`stetdoc compare`](#stetdoc-compare) | Write a redline of the differences between two documents as tracked changes |
 | [`stetdoc check`](#stetdoc-check) | Validate, and show every revision that pack would write, by author |
@@ -507,6 +508,75 @@ wrote contract.docx
 
 ```
 
+## `stetdoc relink`
+
+Point links to a new address.
+
+In one step, as tracked changes or, with --manual, as manual markup: each link to OLD, found once in the document as it reads now, points to NEW..
+
+```text
+stetdoc relink [OPTIONS] <INPUT> <OLD NEW> <OLD NEW>...
+```
+
+| Argument | Meaning |
+|---|---|
+| `<INPUT>` | A working copy, or a .docx. A .docx is written to NAME.edited.docx beside it, unless -o or --in-place says where. |
+| `<OLD NEW>` | OLD and NEW addresses, as many pairs as you like, applied together or not at all. OLD matches a link's address with %20 and a space the same, \ and / the same, file:/// or none, and a drive letter in either case; it must be there once (see --all and --expect). NEW is a web address, an absolute path, or a path relative to the document's folder, written as Word writes a link. Put -- before the pairs when an address starts with -. |
+| `--all` | Point every link to each OLD to its NEW, and say how many. |
+| `--expect <N>` | Point every link to each OLD to its NEW, and only if there are exactly N of each. |
+| `--manual` | Mark the changes by hand, not as tracked changes: the old link stays, struck through, and the new link follows it, underlined, as plain formatting with no revision. |
+| `--manual-color` | As --manual, with the old link also red and the new link also blue. |
+| `--range <REFS>` | Look only in these blocks, such as p40..p60, or p40 for p40 to the end of its story. |
+| `--clause <CLAUSE>` | Look only in this clause and the blocks under it, as view --clause names it, such as 11.1 or "Article III". Repeat it to look in several clauses. |
+| `-o, --output <DOCX>` | With a .docx, the .docx to write, instead of NAME.edited.docx beside the input. It must not be the input: --in-place writes back to it. |
+| `--in-place` | With a .docx, write the result back to it, atomically, and only if no one changed it meanwhile. A working copy needs no flag: the edit always writes it. |
+| `--dry-run` | Show the receipt, and write nothing. A .docx needs neither -o nor --in-place for it. |
+| `--author <NAME>` | The author of the revisions, as Word shows it. Defaults to STETDOC_AUTHOR, then the name saved with stetdoc init. There is no other default. |
+| `--date <DATE>` | The date of the revisions, YYYY-MM-DDTHH:MM:SS. Defaults to STETDOC_DATE, then the local clock. |
+
+### Examples
+
+`relink` points links to a new address in one step. It reads the document, finds every link whose address is OLD, and
+points each to NEW as tracked changes in one edit, all or nothing. The link's text is deleted from the old link and
+inserted again in a new one, so Accept keeps the new address and Reject the old. OLD matches an address as Word writes
+it or as a path: `%20` and a space are the same, so are `\` and `/`, a `file:///` prefix or none, and a drive letter in
+either case. NEW is written as Word writes a link: a web address as given, an absolute path as a `file:///` address, and
+a path relative to the document's folder with forward slashes and `%20` for a space. Each OLD must be linked once, as
+`replace` counts text: `--all` points every link to it, and `--expect N` does only when there are exactly N.
+
+```console
+$ stetdoc relink links.docx "Drafts/request (draft 1).docx" "Drafts/request (draft 2).docx" --all -o edited.docx --author "Jane Doe"
+relink "Drafts/request (draft 1).docx" to "Drafts/request%20(draft%202).docx": 2 links, in 2 blocks: p1, p3
+warning link_target_missing: Drafts/request%20(draft%202).docx names [CWD]/Drafts/request (draft 2).docx, which is not there now. The links point to it all the same.
+applied 2 operations, tracked as Jane Doe 2026-10-06T09:30:00Z. base c95fb5ca7092aa72:0:c95fb5ca7092aa72
+0 link p1: deletion #0, insertion #1
+1 link p3: deletion #2, insertion #3
+p1 Request: {link "Drafts/request%20(draft%201).docx"}{--the information request--}{#0 JD}{/link}{link "Drafts/request%20(draft%202).docx"}{++the information request++}{#1 JD}{/link}
+p3 Annexure: {link "Drafts/request%20(draft%201).docx"}{--the request, Part C--}{#2 JD}{/link}{link "Drafts/request%20(draft%202).docx"}{++the request, Part C++}{#3 JD}{/link}
+validated 2 units: no problems, and this file needs no separate check.
+wrote edited.docx
+
+```
+
+A NEW that names a file is looked for, a relative one from the folder the document is written to. One that is not there
+is the warning `link_target_missing`, not a refusal, because a document is often linked before its target is in place.
+
+An address that no link has is refused, nothing is written, and the refusal lists the addresses there are.
+
+```console
+$ stetdoc relink links.docx "Drafts/request (draft 3).docx" "Drafts/request (draft 4).docx" -o edited.docx --author "Jane Doe"
+? 3
+error[not_found]: no link in the document points to "Drafts/request (draft 3).docx". The links in the document point to:
+  p1 "the information request" -> Drafts/request%20(draft%201).docx
+  p2 "the regulator's page" -> https://example.com/guidance
+  p3 "the request, Part C" -> Drafts/request%20(draft%201).docx
+next: Nothing was applied. Give OLD as one of the addresses listed (stetdoc view FILE shows each link), or widen --range or --clause.
+
+```
+
+To put a link on text, point one link at a bookmark, or take a link off and keep its text, use `edit` with the `link`
+operation.
+
 ## `stetdoc comment`
 
 Comment on text in one step: the comment is anchored to ANCHOR, found once in the document as it reads now.
@@ -749,6 +819,7 @@ operations:
   set             tracked    Sets any schema property of a paragraph, run, paragraph mark, section, table, row or cell.
   row             tracked    Inserts a table row, or deletes one.
   xref            tracked    Inserts a cross-reference to a paragraph: a REF field, which Word recomputes when it updates fields, in place of some text or at an offset.
+  link            tracked    Adds or changes a hyperlink, or removes it.
   comment         untracked  Adds a comment anchored to a range, or to the whole paragraph.
   reply           untracked  Replies to a comment thread.
   resolve         untracked  Resolves a comment thread, or reopens it.
