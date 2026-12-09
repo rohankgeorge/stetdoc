@@ -65,6 +65,7 @@ fn used(op: &Op) -> Vec<&str> {
         Op::Set(o) => vec![o.r#ref.as_ref()],
         Op::Row(o) => vec![Some(&o.r#ref)],
         Op::Xref(o) => vec![Some(&o.r#ref), Some(&o.to)],
+        Op::Link(o) => vec![Some(&o.r#ref)],
         Op::Comment(o) => vec![Some(&o.r#ref)],
         Op::Reply(_)
         | Op::Resolve(_)

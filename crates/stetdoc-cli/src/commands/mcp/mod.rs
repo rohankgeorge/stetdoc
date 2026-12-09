@@ -300,6 +300,7 @@ impl Server {
             Command::Compare(args) => Some(&mut args.stamp),
             Command::Replace(args) => Some(&mut args.find.stamp),
             Command::Comment(args) => Some(&mut args.find.stamp),
+            Command::Relink(args) => Some(&mut args.stamp),
             _ => None,
         };
         if let Some(stamp) = stamp
@@ -349,6 +350,9 @@ impl Server {
                     &a.input,
                     a.find.output.is_none() && !a.find.in_place && !a.find.dry_run,
                 )),
+                Command::Relink(a) => {
+                    Some((&a.input, a.output.is_none() && !a.in_place && !a.dry_run))
+                }
                 _ => None,
             };
             if let Some((input, true)) = wants

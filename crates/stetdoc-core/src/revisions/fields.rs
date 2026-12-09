@@ -71,6 +71,7 @@ impl Compiler<'_, '_> {
             end: range.end,
             with: result.to_string(),
             instr: Some(instr.to_string()),
+            link: None,
         };
         self.preflight(&p, &piece)?;
         let starts = final_starts(&p.map);

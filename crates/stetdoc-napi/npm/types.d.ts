@@ -666,6 +666,27 @@ export type Op = {
   /** The paragraph the cross-reference points at. */
   to: string;
 } | {
+  /** The new target inside the document: the name of a bookmark. */
+  anchor?: string | null;
+  /** One past the last character of the range, as an offset in the Final text. */
+  end?: number | null;
+  /** The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. */
+  find?: string | null;
+  /** Which match of `find` to use, counted from 1. */
+  occurrence?: number | null;
+  op: "link";
+  /** The paragraph. */
+  ref: string;
+  /** Remove the link and keep its text. */
+  remove?: boolean | null;
+  /** The first character of the range, as an offset in the Final text. */
+  start?: number | null;
+  /**
+   * The new address: a web or mail address, a `file:` URI, or a path to a file, absolute or relative to the document's
+   * folder.
+   */
+  url?: string | null;
+} | {
   /** One past the last character of the range, as an offset in the Final text. */
   end?: number | null;
   /** The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. */

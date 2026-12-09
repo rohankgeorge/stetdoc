@@ -443,7 +443,7 @@ fn holds_run(n: &crate::xml::NodeRef<'_>) -> bool {
 
 /// A boundary at the start or the end of the content of a hyperlink, moved out in front of it or after it, as far out as
 /// hyperlinks go. A boundary between two runs of a hyperlink stays where it is.
-fn out_of_links(tree: &crate::xml::SpanTree, mut b: Boundary) -> Boundary {
+pub(super) fn out_of_links(tree: &crate::xml::SpanTree, mut b: Boundary) -> Boundary {
     loop {
         let parent = tree.node_ref(b.parent);
         if !is_w(&parent, "hyperlink") {

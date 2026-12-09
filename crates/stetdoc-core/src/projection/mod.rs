@@ -3,7 +3,7 @@
 //! **Owns.** The neutral model (`model`), the view pipeline (scope, mode, paging,
 //! budget), the `formats/` seam, and `files`, which turns readable files into a batch.
 //!
-//! **Interface.** `view`, `render_files`, `render_blocks`, `lookup`, `render_lookup`, `occurrences`, `files::to_batch`, and
+//! **Interface.** `view`, `render_files`, `render_blocks`, `lookup`, `render_lookup`, `occurrences`, `links`, `files::to_batch`, and
 //! the `Format` trait with its registry (`stet/1` and `json/1`).
 //!
 //! **Invariants.**
@@ -42,6 +42,7 @@ mod formats;
 mod keys;
 mod ledger;
 mod ledger_view;
+mod links;
 mod lookup;
 mod model;
 mod model_inline;
@@ -62,9 +63,9 @@ mod view;
 
 pub(crate) use {
     authors::authors, authors::note_ids, files::to_batch, ledger::LedgerFilter, ledger::changes_of,
-    ledger::describe, ledger::family, ledger::story_name, lookup::lookup, lookup::render_lookup,
-    occurrences::occurrences, receipt::render_blocks, render::hashes_as_earlier_release,
-    render::render_files, view::view,
+    ledger::describe, ledger::family, ledger::story_name, links::links, lookup::lookup,
+    lookup::render_lookup, occurrences::occurrences, receipt::render_blocks,
+    render::hashes_as_earlier_release, render::render_files, view::view,
 };
 
 #[cfg(test)]

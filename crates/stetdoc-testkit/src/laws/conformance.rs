@@ -107,6 +107,14 @@ pub const CASES: &[Case] = &[
         rich: false,
     },
     Case {
+        op: "link",
+        prelude: "",
+        ops: r#"{"op":"link","ref":"p4","find":"thirty","url":"https://example.com/terms"}"#,
+        inside: &["p4"],
+        outside: &["p5"],
+        rich: false,
+    },
+    Case {
         op: "comment",
         prelude: "",
         ops: r#"{"op":"comment","ref":"p4","find":"thirty","text":"Too short."}"#,

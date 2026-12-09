@@ -281,6 +281,9 @@ expression: "serde_json::to_string_pretty(&tools).unwrap()"
               "all": {
                 "type": "boolean"
               },
+              "anchor": {
+                "type": "string"
+              },
               "as": {
                 "type": "string"
               },
@@ -382,7 +385,7 @@ expression: "serde_json::to_string_pretty(&tools).unwrap()"
                 "type": "integer"
               },
               "op": {
-                "description": "Fields (* required, | one of, range: find, occurrence, start, end): replace (ref*, with*, range): Replaces a text range. insert (ref*, place*, paragraphs*): Inserts new paragraphs before or after a paragraph or a table. delete (ref*, to, range): Deletes a whole paragraph or table. split (ref*, as, at|before|after): Cuts a paragraph in two. merge (ref*, second): Joins a paragraph and the one after it. format (ref*, bold, italic, underline, strike, color, highlight, size, font, char_style, clear, range): Changes the formatting of the runs in a range. paragraph (ref*, align, indent_left, indent_right, first_line, hanging, space_before, space_after, line_spacing, keep_next, keep_lines, page_break_before, clear): Changes the formatting of a paragraph. style (ref*, style*): Sets the paragraph style. list (ref*, level|restart|remove): Changes the level of a list item. set (props, target, ref, section, cell, clear, range): Sets any schema property of a paragraph. row (ref*, action*, place, cells, as): Inserts a table row. xref (ref*, to*, occurrence, show, link, find|at): Inserts a cross-reference to a paragraph. comment (ref*, text*, initials, range): Adds a comment anchored to a range. reply (comment*, text*): Replies to a comment thread. resolve (comment*, reopen): Resolves a comment thread. edit-comment (comment*, text*): Replaces the text of one of the author's own comments. delete-comment (comment*): Deletes one of the author's own comments. delete-note (note*): Deletes a footnote or endnote. accept (all|author|ids): Accepts revisions. reject (all|author|ids): Rejects revisions.",
+                "description": "Fields (* required, | one of, range: find, occurrence, start, end): replace (ref*, with*, range): Replaces a text range. insert (ref*, place*, paragraphs*): Inserts new paragraphs before or after a paragraph or a table. delete (ref*, to, range): Deletes a whole paragraph or table. split (ref*, as, at|before|after): Cuts a paragraph in two. merge (ref*, second): Joins a paragraph and the one after it. format (ref*, bold, italic, underline, strike, color, highlight, size, font, char_style, clear, range): Changes the formatting of the runs in a range. paragraph (ref*, align, indent_left, indent_right, first_line, hanging, space_before, space_after, line_spacing, keep_next, keep_lines, page_break_before, clear): Changes the formatting of a paragraph. style (ref*, style*): Sets the paragraph style. list (ref*, level|restart|remove): Changes the level of a list item. set (props, target, ref, section, cell, clear, range): Sets any schema property of a paragraph. row (ref*, action*, place, cells, as): Inserts a table row. xref (ref*, to*, occurrence, show, link, find|at): Inserts a cross-reference to a paragraph. link (ref*, url|anchor|remove, range): Adds or changes a hyperlink. comment (ref*, text*, initials, range): Adds a comment anchored to a range. reply (comment*, text*): Replies to a comment thread. resolve (comment*, reopen): Resolves a comment thread. edit-comment (comment*, text*): Replaces the text of one of the author's own comments. delete-comment (comment*): Deletes one of the author's own comments. delete-note (note*): Deletes a footnote or endnote. accept (all|author|ids): Accepts revisions. reject (all|author|ids): Rejects revisions.",
                 "enum": [
                   "replace",
                   "insert",
@@ -396,6 +399,7 @@ expression: "serde_json::to_string_pretty(&tools).unwrap()"
                   "set",
                   "row",
                   "xref",
+                  "link",
                   "comment",
                   "reply",
                   "resolve",
@@ -515,6 +519,9 @@ expression: "serde_json::to_string_pretty(&tools).unwrap()"
                 "type": "string"
               },
               "underline": {
+                "type": "string"
+              },
+              "url": {
                 "type": "string"
               },
               "with": {
@@ -663,6 +670,96 @@ expression: "serde_json::to_string_pretty(&tools).unwrap()"
       "type": "object"
     },
     "name": "replace"
+  },
+  {
+    "description": "Point links in a .docx to another address as tracked changes in one call, no refs needed: put each old address and its new one in pairs. A file path, absolute or relative to the document, is written as Word writes a link. Each old must be linked once, or nothing is written and the error lists each link: retry with all: true for every one, or a range. Goes to NAME.edited.docx unless output or in_place.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "description": "Point every link to each old address to its new one.",
+          "type": "boolean"
+        },
+        "author": {
+          "description": "The author, if not the server's.",
+          "type": "string"
+        },
+        "clause": {
+          "description": "Look only in these clauses, such as 11.1.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "date": {
+          "description": "YYYY-MM-DDTHH:MM:SS.",
+          "type": "string"
+        },
+        "detail": {
+          "description": "The whole receipt, not a summary of about 2 KB.",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "description": "Write nothing. Rarely needed: a refusal writes nothing.",
+          "type": "boolean"
+        },
+        "expect": {
+          "description": "Every link to old, only if there are exactly N.",
+          "type": "integer"
+        },
+        "in_place": {
+          "description": "Write back to the input: only a file the user asked to update or this task wrote.",
+          "type": "boolean"
+        },
+        "input": {
+          "description": "The .docx, or a working copy.",
+          "type": "string"
+        },
+        "manual": {
+          "description": "Strike and underline, not tracked: only if the user asks.",
+          "type": "boolean"
+        },
+        "manual_color": {
+          "description": "As manual, in red and blue.",
+          "type": "boolean"
+        },
+        "output": {
+          "description": "The .docx to write, instead of NAME.edited.docx.",
+          "type": "string"
+        },
+        "pairs": {
+          "description": "Each old address and the new address its links point to.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "type": "string"
+              },
+              "old": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "range": {
+          "description": "Look only in these blocks, such as p40..p60.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input",
+        "pairs"
+      ],
+      "type": "object"
+    },
+    "name": "relink"
   },
   {
     "description": "Comment on text in a .docx in one call, no refs needed: anchor and text for one, comments for several, all or none. Each anchor must be there once, as for replace (all: true for every one). Goes to NAME.edited.docx unless output or in_place. To reply or resolve, use edit.",

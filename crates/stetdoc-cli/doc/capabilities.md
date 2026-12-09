@@ -19,6 +19,7 @@ operations:
   set             tracked    Sets any schema property of a paragraph, run, paragraph mark, section, table, row or cell.
   row             tracked    Inserts a table row, or deletes one.
   xref            tracked    Inserts a cross-reference to a paragraph: a REF field, which Word recomputes when it updates fields, in place of some text or at an offset.
+  link            tracked    Adds or changes a hyperlink, or removes it.
   comment         untracked  Adds a comment anchored to a range, or to the whole paragraph.
   reply           untracked  Replies to a comment thread.
   resolve         untracked  Resolves a comment thread, or reopens it.

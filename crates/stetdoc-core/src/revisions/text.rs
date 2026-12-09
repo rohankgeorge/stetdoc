@@ -62,6 +62,8 @@ pub(super) struct Piece {
     pub(super) with: String,
     /// The instruction of a complex field whose result is `with`, for `insert_field`: the new text is then the field.
     pub(super) instr: Option<String>,
+    /// For `set_link`: the new text is `with` again, in the runs and the link this says (decision 0032).
+    pub(super) link: Option<super::link_op::LinkPlan>,
 }
 
 impl Compiler<'_, '_> {
@@ -172,6 +174,7 @@ impl Compiler<'_, '_> {
                 end: range.start + e.range.end,
                 with: e.with,
                 instr: None,
+                link: None,
             })
             .collect();
         for piece in &pieces {
@@ -241,6 +244,7 @@ impl Compiler<'_, '_> {
             end: range.end,
             with: String::new(),
             instr: None,
+            link: None,
         };
         self.preflight(p, &deletion).is_err()
             || !matches!(self.foreign_item(p, loc.items), Ok(None))

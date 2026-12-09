@@ -39,6 +39,12 @@ pub fn tool(name: &str) -> Option<&'static str> {
              for every one, a range, or a longer old. Empty new deletes. Goes to NAME.edited.docx unless output or \
              in_place; it is validated as written, so no check or dry run is needed."
         }
+        "relink" => {
+            "Point links in a .docx to another address as tracked changes in one call, no refs needed: put each old \
+             address and its new one in pairs. A file path, absolute or relative to the document, is written as Word \
+             writes a link. Each old must be linked once, or nothing is written and the error lists each link: retry \
+             with all: true for every one, or a range. Goes to NAME.edited.docx unless output or in_place."
+        }
         "comment" => {
             "Comment on text in a .docx in one call, no refs needed: anchor and text for one, comments for several, all \
              or none. Each anchor must be there once, as for replace (all: true for every one). Goes to \
@@ -74,7 +80,7 @@ pub fn property(tool: &str, name: &str) -> Option<&'static str> {
         ("pack", "dir") => Some("The working copy."),
         ("pack", "done") => Some("Remove the working copy once the .docx is written."),
         ("pack", "force") => Some("Overwrite an output this working copy did not write."),
-        ("pack" | "edit" | "replace" | "comment", "output") => {
+        ("pack" | "edit" | "replace" | "relink" | "comment", "output") => {
             Some("The .docx to write, instead of NAME.edited.docx.")
         }
         ("compare", "original") => Some("The original document."),
@@ -115,6 +121,8 @@ pub fn property(tool: &str, name: &str) -> Option<&'static str> {
         ("replace", "all") => Some("Replace every occurrence of each old."),
         ("comment", "all") => Some("Comment on every occurrence of each anchor."),
         ("replace" | "comment", "expect") => Some("Every occurrence, only if there are exactly N."),
+        ("relink", "all") => Some("Point every link to each old address to its new one."),
+        ("relink", "expect") => Some("Every link to old, only if there are exactly N."),
         _ => None,
     };
     own.or(match name {

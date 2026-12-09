@@ -5,6 +5,31 @@ All notable changes to stetdoc are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0. Releases before
 1.0.0 may change the interface between minor versions.
 
+## [Unreleased]
+
+### Added
+
+- A `link` operation puts a hyperlink on text, points a link to another address or to a bookmark of the document, or takes
+  a link off and keeps its text: `{"op":"link","ref":"p42","find":"the request","url":"Drafts/request (draft 2).docx"}`.
+  Text inside a link names the whole link. Tracked, the link's text is deleted from the old link and inserted again in the
+  new one, so Accept keeps the new address and Reject the old; untracked and manual markup work as for `replace`. A file
+  path, absolute or relative to the document, is written as Word writes a link. A new address keeps the link's screen tip
+  and target frame. A `HYPERLINK` field is refused. See [decision 0032](docs/decisions/0032-a-hyperlink-operation.md).
+- `stetdoc relink FILE OLD NEW`: every link to OLD points to NEW in one tracked edit, counted as `replace` counts text
+  (`--all`, `--expect N`, `--range`, `--clause`, `--manual`), with a `link_target_missing` warning for a file that is not
+  there, and a refusal for a `HYPERLINK` field that points to OLD. The MCP server lists it as the `relink` tool.
+- `Document::links` lists the links of a scope with their text, offsets and addresses; `link_address`,
+  `same_link_address` and `link_file_path` give and compare the written form of an address.
+
+### Changed
+
+- `stetdoc skills get operations` describes an optional field that reads the same in three or more operations (`find`,
+  `occurrence`, `start`, `end`) once, under Shared fields, and each operation names the shared fields it takes. The part
+  was 12 bytes under its 24,000-byte limit, and this keeps it within one tool output as operations are added.
+- The scope guard does not count a namespace declaration added to a story part's root as a change of its frame, since it
+  changes the meaning of no name the part had. A scoped `link` adds one when the document declared no relationships
+  namespace. A declaration removed or changed still counts.
+
 ## [0.9.6] - 2026-11-30
 
 ### Added

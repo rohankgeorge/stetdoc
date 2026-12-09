@@ -36,7 +36,7 @@ pub(super) const PAIRS: &str = "pairs";
 pub(super) const DETAIL: &str = "detail";
 
 /// The tools that write a receipt.
-pub(super) const WRITERS: [&str; 4] = ["edit", "replace", "comment", "pack"];
+pub(super) const WRITERS: [&str; 5] = ["edit", "replace", "relink", "comment", "pack"];
 
 /// About how many bytes a receipt's text takes without `detail`.
 pub(super) const RECEIPT_BYTES: usize = 2_000;
@@ -191,6 +191,25 @@ fn tool(words: &[&str], command: &clap::Command) -> Tool {
                     "additionalProperties": false
                 },
                 "description": "Several comments, each an anchor and a text."
+            }),
+        );
+    }
+    if name == "relink" {
+        properties.insert(
+            PAIRS.into(),
+            json!({
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "old": { "type": "string" },
+                        "new": { "type": "string" }
+                    },
+                    "required": ["old", "new"],
+                    "additionalProperties": false
+                },
+                "description": "Each old address and the new address its links point to."
             }),
         );
     }
@@ -363,6 +382,7 @@ mod tests {
                 "inspect",
                 "edit",
                 "replace",
+                "relink",
                 "comment",
                 "compare",
                 "check",

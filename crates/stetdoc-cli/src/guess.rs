@@ -26,6 +26,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "the formatting of a block, or the styles, lists or sections",
     ),
     ("replace", "replace text in one step, as tracked changes"),
+    ("relink", "point links to a new address in one step"),
     ("comment", "comment on text in one step"),
     ("edit", "apply a batch of operations"),
     ("check", "validate, and show every revision by author"),

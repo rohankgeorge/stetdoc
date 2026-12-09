@@ -83,7 +83,7 @@ pub fn argv(
             base = Some(scalar(key, value)?);
             continue;
         }
-        if tool.name == "replace" && key == PAIRS {
+        if (tool.name == "replace" || tool.name == "relink") && key == PAIRS {
             for (old, new) in object_pairs(value, ("old", "new"))? {
                 positionals.push((pairs_at, old.into()));
                 positionals.push((pairs_at, new.into()));
