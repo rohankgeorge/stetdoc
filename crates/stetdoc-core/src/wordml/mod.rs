@@ -1,10 +1,11 @@
 //! What WordprocessingML means: stories, blocks, definitions and the text model.
 //!
 //! **Owns.** Typed views over span trees: paragraphs, runs, tables, sections, notes,
-//! comments, fields and content controls, plus style and numbering *definitions* and the
-//! `text_model` that maps characters to XML and back.
+//! comments, fields and content controls, plus style and numbering *definitions*, the
+//! `text_model` that maps characters to XML and back, and the forms of a hyperlink's address.
 //!
-//! **Interface.** `Story`, `Block`, `Paragraph::{text, map}`, `TextMap`, `StyleDefs`, `NumberingDefs`.
+//! **Interface.** `Story`, `Block`, `Paragraph::{text, map}`, `TextMap`, `StyleDefs`, `NumberingDefs`, and
+//! `link_address`, `same_link_address` and `link_file_path`, which `lib.rs` re-exports.
 //! The seam with `refs` and `state` is `BlockKey`, `Story::scan`, `stories` and `Rels`, the id
 //! readers `existing_ids` and `id_parts`, and the constants `SCAN_VERSION` and `FINGERPRINT_VERSION`.
 //!
@@ -32,6 +33,7 @@ mod context_key;
 mod control;
 mod fingerprint;
 mod ids;
+mod link_address;
 mod mc;
 mod names;
 mod num_facts;
@@ -155,6 +157,7 @@ pub use control::{
     Control, ControlKind, Hyperlink, Lock, control, enclosing_controls, hyperlink, repeating_item,
 };
 pub use ids::{IdKind, existing_ids, id_parts};
+pub use link_address::{link_address, link_file_path, same_link_address};
 pub use num_facts::{NumFact, Presence};
 pub use numbering_defs::{NumberingDefs, NumberingIssue};
 pub use numbering_levels::{Level, NumFmt, Suff};

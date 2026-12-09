@@ -7,7 +7,7 @@
 //! relationships whose last use a transaction removed (`links.rs`), and the new `w14:textId` of a paragraph whose text it
 //! changed (`text_ids.rs`).
 //!
-//! **Interface.** `Compiler::{new, replace_text, set_props, insert_block, insert_block_in, delete_block,
+//! **Interface.** `Compiler::{new, replace_text, set_props, set_link, paragraph_links, insert_block, insert_block_in, delete_block,
 //! delete_block_with_mark, split_block, merge_blocks, insert_row, insert_row_paragraphs, end_format, apply_end_format, fill_placeholder, insert_field, new_list_instance, place_markers,
 //! place_markers_beside, remove_markers, remove_markers_in_part, parts_mut, tracked,
 //! remove_unreferenced_notes, remove_notes_of_dropped_references, finish}`, and for compare `redline_paragraph`, `mark_inserted`, `place_deleted`,

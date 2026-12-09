@@ -53,7 +53,7 @@ fn root_kept(now: &SpanTree, was: &SpanTree, id: NodeId) -> bool {
         !had.contains(x)
             && now.node_ref(id).attrs().any(|a| {
                 (a.namespace(), a.local_name(), a.raw_value()) == **x
-                    && a.name().starts_with("xmlns")
+                    && a.is_namespace_declaration()
             })
     };
     had.iter().all(|x| has.contains(x)) && has.iter().filter(|x| !added(x)).count() == had.len()
@@ -163,4 +163,34 @@ pub(super) fn frame_changes(story: &Story, now: &SpanTree, was: &SpanTree) -> Ve
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::root_kept;
+    use crate::api::limits::Limits;
+    use crate::wordml::SpanTree;
+
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+    fn root_with(attrs: &str) -> SpanTree {
+        let xml = format!("<w:document xmlns:w=\"{W}\"{attrs}><w:body/></w:document>");
+        SpanTree::parse("test.xml", xml.into_bytes().into(), &Limits::default()).unwrap()
+    }
+
+    #[test]
+    fn only_a_namespace_declaration_added_to_the_root_keeps_its_frame() {
+        let was = root_with("");
+        let id = was.root().id();
+        let declared = root_with(&format!(" xmlns:r=\"{R}\""));
+        assert!(root_kept(&declared, &was, id));
+        assert!(!root_kept(&root_with(" xmlnsHint=\"1\""), &was, id));
+        assert!(!root_kept(
+            &root_with(" w:conformance=\"strict\""),
+            &was,
+            id
+        ));
+        assert!(!root_kept(&was, &declared, id));
+    }
 }

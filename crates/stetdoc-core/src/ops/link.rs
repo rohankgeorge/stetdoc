@@ -13,11 +13,11 @@ use super::manual;
 use super::names::Refs;
 use super::target::{self, Within, warning};
 use crate::api::error::{ErrorCode, StetError};
-use crate::api::link::{link_address, same_link_address};
 use crate::api::op::LinkOp;
 use crate::api::view::WarningCode;
 use crate::revisions::compiler::Compiler;
 use crate::revisions::link_op::{LinkSpan, LinkTo};
+use crate::wordml::{link_address, same_link_address};
 use std::ops::Range;
 
 fn invalid(message: impl Into<String>) -> StetError {

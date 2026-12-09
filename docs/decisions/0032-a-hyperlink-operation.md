@@ -42,9 +42,13 @@ Option 1 and option A.
 - **What it writes.** Tracked, the text of the link is deleted inside the old link and inserted again inside a new
   `w:hyperlink`, right after the deletion and outside the old link, with each run's own formatting (the Hyperlink
   character style included) and `w:history="1"`, as Word writes a link. The insertion is a `w:ins` inside the new link,
-  since a `w:hyperlink` cannot sit inside a `w:ins`. Untracked, the old link's text is replaced with the new link and
-  nothing is marked. With manual markup the old link stays, struck through, and the new one follows it, underlined. The
-  piece goes through `apply_piece` like any replacement, so it passes every check `replace` passes.
+  since a `w:hyperlink` cannot sit inside a `w:ins`. For text an earlier operation of the same edit inserted, the new link
+  goes outside that insertion, which is cut where the link goes. Untracked, the old link's text is replaced with the new
+  link and nothing is marked, and text in a tracked insertion is `unsupported`, since the link would take it out of the
+  insertion. With manual markup the old link stays, struck through, and the new one follows it, underlined. A new
+  address or bookmark keeps the old link's screen tip (`w:tooltip`) and target frame (`w:tgtFrame`), as Word keeps them
+  when a link is edited. The piece goes through `apply_piece` like any replacement, so it passes every check `replace`
+  passes.
 - **Addresses.** A web address or another URI with a scheme is written as given. An absolute path (`C:\...`,
   `\\server\share\...`, `/...`) becomes a `file:` URI with forward slashes. Anything else is a path relative to the
   document's folder and becomes a relative reference with forward slashes. In a path, a space and the other characters a
@@ -55,15 +59,20 @@ Option 1 and option A.
   `w:anchor`.
 - **Relationships.** The old relationship stays while the old link holds the deletion. Accepting removes the last use of
   it and `drop_unused_link_rels` drops it; rejecting removes the new link and with it the new relationship. Untracked, the
-  old one goes at once. So the package keeps no relationship that nothing names.
+  old one goes at once, and so does a relationship the same edit added and then left, as when it points a link to B and
+  then to C. So the package keeps no relationship that the edit stopped using.
 - **Refusals.** No error code is added. A range partly in a link, or across two, is `invalid_payload`, listing the links.
   A `HYPERLINK` field is `unsupported`: it is a field, written in an instruction, and not changed here. `remove` on text in
-  no link is `not_found`. Text that holds a field, a note reference, a picture or a symbol is `unsupported`, since a link's
-  text is written again as plain runs. Pointing a link where it already points is a `no_change` warning.
+  no link is `not_found`. Text that holds a field, a note reference, a picture, a symbol or a positional tab (`w:ptab`) is
+  `unsupported`, since a link's text is written again as plain runs and a positional tab would come back an ordinary one.
+  Pointing a link where it already points is a `no_change` warning.
 - **Reading links.** `Document::links(scope)` lists every link of a scope with its paragraph's ref, its offsets in the
   Final text, its text, and its address or bookmark; a `HYPERLINK` field is listed and marked as one, with the address of
-  its instruction. `same_link_address` compares two addresses with `%` escapes decoded, back and forward slashes the same,
-  a `file:` prefix dropped and a drive letter's case ignored.
+  its instruction, read as Word writes it: a quoted argument is the address even when it starts with a backslash, and `\\`
+  in it is one backslash. `same_link_address` compares two addresses of files with `%` escapes decoded, back and forward
+  slashes the same, a `file:` prefix dropped (`file:///home/a` is `/home/a`) and a drive letter's case ignored. Two web
+  addresses are compared with the scheme's case ignored and only the escapes of characters that are not delimiters
+  decoded, so `%23` is not `#`. The three address functions belong to `wordml`, since `api` holds data only.
 - **The command.** `stetdoc relink FILE OLD NEW [OLD NEW ...]` builds one `link` operation for each link to OLD, from
   `Document::links`, and applies them together, as `replace` does for text: each OLD must be linked once, unless `--all` or
   `--expect N`; `--range`, `--clause`, `--manual`, `-o`, `--in-place` and `--dry-run` work as for `replace`. A NEW that
@@ -81,7 +90,7 @@ Option 1 and option A.
 
 - Changing a `HYPERLINK` field's address. A table of contents holds such fields, and Word rebuilds them.
 - A link to a bookmark in another file (`url` and `anchor` together), until Word's written form for it is checked.
-- A link's screen tip (`w:tooltip`) and target frame.
+- Setting or changing a link's screen tip (`w:tooltip`) or target frame. A new address keeps the old ones.
 
 ## Consequences
 

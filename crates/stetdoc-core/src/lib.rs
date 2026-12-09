@@ -90,7 +90,7 @@ pub use api::error::{ErrorCode, ExitClass, StetError};
 pub use api::files::{NewParagraph, Origin, Place, ReadableFiles, RenderedBlock};
 pub use api::inspect::{InspectItem, Inspection};
 pub use api::limits::Limits;
-pub use api::link::{Link, Links, link_address, link_file_path, same_link_address};
+pub use api::link::{Link, Links};
 pub use api::lookup::{Hit, Lookup, Reference, Site};
 pub use api::occurrence::{Occurrence, Occurrences};
 pub use api::op::{
@@ -115,3 +115,4 @@ pub use api::working_copy::{
     Complement, Recovery, SaveReceipt, Saved, WorkingCopy, WriteOptions, WritePlan, WriteStep,
 };
 pub use document::{Compared, Document, capabilities, compare, json_schema};
+pub use wordml::{link_address, link_file_path, same_link_address};
