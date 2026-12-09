@@ -99,6 +99,38 @@ fn addresses(cwd: &Path, doc: &str) -> String {
 }
 
 #[test]
+fn a_field_that_points_to_a_share_is_refused_as_a_field() {
+    let tmp = tempfile::tempdir().unwrap();
+    let instr = r#" HYPERLINK "\\\\server\\share\\a.docx" "#;
+    let body = format!(
+        "<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{instr}</w:instrText></w:r>\
+         <w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>",
+        run("the share")
+    );
+    let document = format!(
+        "<w:document xmlns:w=\"{W}\" xmlns:r=\"{R}\"><w:body>{body}<w:sectPr/></w:body></w:document>"
+    );
+    let package = Zip::new(parts::entries_doc(document.as_bytes())).build();
+    fs::write(tmp.path().join("field.docx"), package).unwrap();
+    let o = stetdoc(
+        tmp.path(),
+        &[
+            "relink",
+            "field.docx",
+            r"\\server\share\a.docx",
+            "https://example.com/new",
+            "-o",
+            "out.docx",
+        ],
+    );
+    assert!(!o.status.success());
+    let text =
+        String::from_utf8_lossy(&o.stderr).into_owned() + &String::from_utf8_lossy(&o.stdout);
+    assert!(text.contains("HYPERLINK field"), "{text}");
+    assert!(!tmp.path().join("out.docx").exists());
+}
+
+#[test]
 fn every_link_to_old_points_to_new_as_a_tracked_change() {
     let tmp = with_links();
     let cwd = tmp.path();

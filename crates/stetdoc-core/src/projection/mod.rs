@@ -3,7 +3,7 @@
 //! **Owns.** The neutral model (`model`), the view pipeline (scope, mode, paging,
 //! budget), the `formats/` seam, and `files`, which turns readable files into a batch.
 //!
-//! **Interface.** `view`, `render_files`, `render_blocks`, `lookup`, `render_lookup`, `occurrences`, `files::to_batch`, and
+//! **Interface.** `view`, `render_files`, `render_blocks`, `lookup`, `render_lookup`, `occurrences`, `links`, `files::to_batch`, and
 //! the `Format` trait with its registry (`stet/1` and `json/1`).
 //!
 //! **Invariants.**

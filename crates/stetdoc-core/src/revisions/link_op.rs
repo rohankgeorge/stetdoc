@@ -10,7 +10,7 @@
 use super::compiler::{Compiler, ParaView};
 use super::errors::{internal, invalid};
 use super::gap::Boundary;
-use super::names::{R_S, R_T, W_T, is_w, wns};
+use super::names::{R_S, R_T, W_T, is_w, w_attr, wns};
 use super::outcome::Effect;
 use super::redline_text::out_of_links;
 use super::text::{Piece, final_starts};
@@ -43,6 +43,9 @@ pub(crate) enum LinkTo {
 pub(super) struct LinkPlan {
     pub(super) runs: Vec<(String, Option<NodeId>)>,
     pub(super) wrap: Wrap,
+    /// The old link's screen tip and target frame (`w:tooltip`, `w:tgtFrame`), which the new link keeps, as Word keeps them
+    /// when a link's address is edited.
+    pub(super) keep: Vec<(&'static str, String)>,
 }
 
 /// What wraps the new text.
@@ -132,39 +135,58 @@ pub(crate) fn link_spans(map: &TextMap, tree: &SpanTree, rels: &Rels) -> Vec<Lin
     out
 }
 
-/// The address and the bookmark of a `HYPERLINK` field's instruction, or `None` for another field. The address is the first
-/// argument that is no switch; `\l` names the bookmark; `\o`, `\t` and `\m`'s argument are skipped.
-fn field_target(instr: &str) -> Option<(Option<String>, Option<String>)> {
-    let mut words: Vec<String> = Vec::new();
+/// The words of a field instruction, each with whether it was quoted. In a quoted word `\\` is a backslash and `\"` a quote,
+/// as Word writes a path such as `"C:\\Work\\a.docx"`.
+fn field_words(instr: &str) -> Vec<(String, bool)> {
+    let mut words: Vec<(String, bool)> = Vec::new();
     let mut cur = String::new();
     let mut quoted = false;
-    for c in instr.chars() {
+    let mut chars = instr.chars().peekable();
+    while let Some(c) = chars.next() {
         match c {
+            '\\' if quoted && matches!(chars.peek(), Some('\\' | '"')) => {
+                cur.extend(chars.next());
+            }
             '"' => {
                 if quoted {
-                    words.push(std::mem::take(&mut cur));
+                    words.push((std::mem::take(&mut cur), true));
+                } else if !cur.is_empty() {
+                    words.push((std::mem::take(&mut cur), false));
                 }
                 quoted = !quoted;
             }
             c if c.is_whitespace() && !quoted => {
                 if !cur.is_empty() {
-                    words.push(std::mem::take(&mut cur));
+                    words.push((std::mem::take(&mut cur), false));
                 }
             }
             c => cur.push(c),
         }
     }
     if !cur.is_empty() {
-        words.push(cur);
+        words.push((cur, quoted));
     }
-    let mut it = words.into_iter();
-    if !it.next()?.eq_ignore_ascii_case("HYPERLINK") {
+    words
+}
+
+/// The address and the bookmark of a `HYPERLINK` field's instruction, or `None` for another field. The address is the first
+/// argument that is no switch; `\l` names the bookmark; `\o`, `\t` and `\m`'s argument are skipped. A switch is a word that
+/// starts with a backslash and is not quoted, so a quoted path to a share, `"\\\\server\\a.docx"`, is an address.
+fn field_target(instr: &str) -> Option<(Option<String>, Option<String>)> {
+    let mut it = field_words(instr).into_iter();
+    if !it.next()?.0.eq_ignore_ascii_case("HYPERLINK") {
         return None;
     }
     let (mut url, mut anchor) = (None, None);
-    while let Some(w) = it.next() {
+    while let Some((w, quoted)) = it.next() {
+        if quoted {
+            if url.is_none() {
+                url = Some(w);
+            }
+            continue;
+        }
         match w.to_ascii_lowercase().as_str() {
-            "\\l" => anchor = it.next(),
+            "\\l" => anchor = it.next().map(|(a, _)| a),
             "\\o" | "\\t" => {
                 it.next();
             }
@@ -306,6 +328,10 @@ impl Compiler<'_, '_> {
         };
         let p = self.paragraph(block)?;
         let runs = self.link_runs(&p, range.clone())?;
+        let keep = match wrap {
+            Wrap::Unlinked => Vec::new(),
+            Wrap::Rel(_) | Wrap::Anchor(_) => self.old_link_attrs(&p, range.clone())?,
+        };
         let with: String = runs.iter().map(|(t, _)| t.as_str()).collect();
         let at = if keep_old {
             range.end..range.end
@@ -317,7 +343,7 @@ impl Compiler<'_, '_> {
             end: at.end,
             with,
             instr: None,
-            link: Some(LinkPlan { runs, wrap }),
+            link: Some(LinkPlan { runs, wrap, keep }),
         };
         self.preflight(&p, &piece)?;
         let starts = final_starts(&p.map);
@@ -348,15 +374,17 @@ impl Compiler<'_, '_> {
             if e <= range.start || s >= range.end {
                 continue;
             }
+            // A positional tab reads as a tab but would be written again as an ordinary one, which moves the text after it.
             let plain = matches!(
                 item.kind,
                 ItemKind::Text | ItemKind::Tab | ItemKind::LineBreak
-            );
+            ) && !(item.kind == ItemKind::Tab
+                && is_w(&tree.node_ref(item.node), "ptab"));
             if !plain || item.field != NO_FIELD {
                 return Err(StetError::new(
                     ErrorCode::Unsupported,
-                    "this text holds a field, a note reference, a picture or a symbol, and `link` writes only plain text again \
-                     (characters, tabs and line breaks).",
+                    "this text holds a field, a note reference, a picture, a symbol or a positional tab, and `link` writes \
+                     only plain text again (characters, tabs and line breaks).",
                 )
                 .with_next("Name text with none of those in it, or change the link in Word."));
             }
@@ -377,8 +405,99 @@ impl Compiler<'_, '_> {
         Ok(out)
     }
 
-    /// Puts the runs of a `set_link` piece at a settled boundary, outside any link it is at the edge of: in a new
-    /// `w:hyperlink`, whose content is tracked as Word tracks an inserted link, or bare.
+    /// The screen tip and target frame of the link that holds the start of `range`, if one does.
+    fn old_link_attrs(
+        &self,
+        p: &ParaView,
+        range: Range<usize>,
+    ) -> Result<Vec<(&'static str, String)>, StetError> {
+        let starts = final_starts(&p.map);
+        let tree = self.tree_ro(&p.part)?;
+        let first = p.map.items().iter().enumerate().find(|(n, item)| {
+            let s = starts.get(*n).copied().unwrap_or(0);
+            item.len > 0 && item.vis.in_mode(Mode::Final) && s + item.len as usize > range.start
+        });
+        let link = first.and_then(|(_, item)| {
+            p.map
+                .context(item.ctx)
+                .find(|c| c.kind == WrapperKind::Hyperlink)
+                .map(|c| c.node)
+        });
+        let Some(link) = link else {
+            return Ok(Vec::new());
+        };
+        let el = tree.node_ref(link);
+        Ok(["tooltip", "tgtFrame"]
+            .into_iter()
+            .filter_map(|local| w_attr(&el, local).map(|v| (local, v.into_owned())))
+            .collect())
+    }
+
+    /// A boundary inside an insertion this transaction wrote, moved out in front of it or after it, or the insertion cut
+    /// there: a `w:hyperlink` cannot stand inside a `w:ins`, and the new link's own runs are tracked inside it. Untracked,
+    /// the boundary stays only in an insertion of the author's own, and the text would leave it, so that is refused.
+    fn out_of_insertions(
+        &mut self,
+        part: &Arc<str>,
+        mut b: Boundary,
+    ) -> Result<Boundary, StetError> {
+        for _ in 0..64 {
+            let (wrapper, grand, before_any, after_any, next) = {
+                let tree = self.tree_ro(part)?;
+                let n = tree.node_ref(b.parent);
+                if !(is_w(&n, "ins") || is_w(&n, "moveTo")) {
+                    return Ok(b);
+                }
+                let grand = n
+                    .parent()
+                    .map(|g| g.id())
+                    .ok_or_else(|| internal("an insertion has no parent"))?;
+                let (mut before_any, mut after_any, mut seen) = (false, false, false);
+                for c in n.children() {
+                    if Some(c.id()) == b.before {
+                        seen = true;
+                    }
+                    if c.is_element() {
+                        if seen {
+                            after_any = true;
+                        } else {
+                            before_any = true;
+                        }
+                    }
+                }
+                let next = n.next_sibling().map(|s| s.id());
+                (n.id(), grand, before_any, after_any, next)
+            };
+            if !self.tracked() {
+                return Err(StetError::new(
+                    ErrorCode::Unsupported,
+                    "this text is in a tracked insertion, and an untracked `link` would take it out of the insertion.",
+                )
+                .with_next("Link it tracked, or accept the insertion first."));
+            }
+            b = if !before_any {
+                Boundary {
+                    parent: grand,
+                    before: Some(wrapper),
+                }
+            } else if !after_any {
+                Boundary {
+                    parent: grand,
+                    before: next,
+                }
+            } else {
+                let tail = self.split_wrapper(part, wrapper, b.before)?;
+                Boundary {
+                    parent: grand,
+                    before: Some(tail),
+                }
+            };
+        }
+        Err(internal("a boundary did not leave its insertion"))
+    }
+
+    /// Puts the runs of a `set_link` piece at a settled boundary, outside any link it is at the edge of and outside an
+    /// insertion: in a new `w:hyperlink`, whose content is tracked as Word tracks an inserted link, or bare.
     pub(super) fn place_link(
         &mut self,
         part: &Arc<str>,
@@ -389,6 +508,12 @@ impl Compiler<'_, '_> {
             self.tree_ro(part)?,
             out_of_links(self.tree_ro(part)?, boundary),
         );
+        let b = if matches!(plan.wrap, Wrap::Unlinked) {
+            b
+        } else {
+            let b = self.out_of_insertions(part, b)?;
+            past_deletions(self.tree_ro(part)?, out_of_links(self.tree_ro(part)?, b))
+        };
         let at = if let Wrap::Unlinked = plan.wrap {
             b
         } else {
@@ -402,6 +527,9 @@ impl Compiler<'_, '_> {
                 }
                 Wrap::Anchor(name) => set_w_attr(tree, link, &wns_uri, "anchor", name)?,
                 Wrap::Unlinked => {}
+            }
+            for (local, value) in &plan.keep {
+                set_w_attr(tree, link, &wns_uri, local, value)?;
             }
             set_w_attr(tree, link, &wns_uri, "history", "1")?;
             insert(tree, b.parent, b.before, link)?;

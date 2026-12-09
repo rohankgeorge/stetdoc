@@ -398,3 +398,184 @@ fn a_payload_with_two_destinations_does_not_parse() {
         crate::api::batch::Batch::parse(&json, &crate::api::limits::Limits::default()).is_err()
     );
 }
+
+/// p1: "See " and a link to `OLD` with the attributes `attrs`, holding `inner`.
+fn one_link(attrs: &str, inner: &str) -> Document {
+    let body = px(&format!(
+        "{}<w:hyperlink r:id=\"rId90\"{attrs}>{inner}</w:hyperlink>",
+        r("See ")
+    ));
+    let bytes = Fixture::new(&body).external("rId90", OLD).bytes();
+    Document::open(bytes, &OpenOptions::default()).unwrap()
+}
+
+/// True when a `w:hyperlink` starts inside a `w:ins`, which the schema does not allow.
+fn link_in_insertion(xml: &str) -> bool {
+    xml.match_indices("<w:hyperlink ").any(|(at, _)| {
+        let before = &xml[..at];
+        before.matches("<w:ins ").count() > before.matches("</w:ins>").count()
+    })
+}
+
+#[test]
+fn text_inserted_earlier_in_the_batch_can_be_linked() {
+    let url = "https://example.com/r";
+    let linked = vec![("the request".to_string(), Some(url.to_string()), None)];
+    for (with, after) in [
+        (
+            "here under the request",
+            "Plain text here under the request.",
+        ),
+        (
+            "under the request here",
+            "Plain text under the request here.",
+        ),
+    ] {
+        let ops = format!(
+            r#"{{"op":"replace","ref":"p3","find":"here","with":"{with}"}},{{"op":"link","ref":"p3","find":"the request","url":"{url}"}}"#
+        );
+        let mut doc = document();
+        run(&mut doc, &ops);
+        assert_eq!(final_text(&doc, "p3"), after);
+        assert_eq!(links_of(&doc, "p3"), linked, "{with}");
+        assert!(!link_in_insertion(&body_xml(&doc)), "{}", body_xml(&doc));
+        accept_all(&mut doc);
+        assert_eq!(final_text(&doc, "p3"), after);
+        assert_eq!(links_of(&doc, "p3"), linked, "{with}");
+        let mut doc = document();
+        run(&mut doc, &ops);
+        reject_all(&mut doc);
+        assert_eq!(final_text(&doc, "p3"), "Plain text here.");
+        assert!(links_of(&doc, "p3").is_empty(), "{with}");
+        assert!(!externals(&doc).contains(&url.to_string()));
+    }
+}
+
+#[test]
+fn an_untracked_link_on_text_in_a_tracked_insertion_is_refused() {
+    let mut doc = document();
+    run(
+        &mut doc,
+        r#"{"op":"replace","ref":"p3","find":"here","with":"here under the request"}"#,
+    );
+    let before = body_xml(&doc);
+    let b = batch(
+        &doc,
+        r#"{"op":"link","ref":"p3","find":"the request","url":"https://example.com/r"}"#,
+    );
+    let e = doc.edit(Edit::ops(b, stamp()).untracked()).unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Unsupported, "{e}");
+    assert_eq!(body_xml(&doc), before);
+}
+
+#[test]
+fn a_new_address_keeps_the_screen_tip_and_the_target_frame() {
+    let new = "https://example.com/new";
+    let ops = format!(r#"{{"op":"link","ref":"p1","url":"{new}"}}"#);
+    for tracked in [true, false] {
+        let mut doc = one_link(
+            " w:tooltip=\"The draft\" w:tgtFrame=\"_blank\"",
+            &styled("the request"),
+        );
+        if tracked {
+            run(&mut doc, &ops);
+            accept_all(&mut doc);
+        } else {
+            edit_with(&mut doc, &ops, Edit::untracked);
+        }
+        let xml = body_xml(&doc);
+        assert_eq!(xml.matches("w:tooltip=\"The draft\"").count(), 1, "{xml}");
+        assert_eq!(xml.matches("w:tgtFrame=\"_blank\"").count(), 1, "{xml}");
+        assert_eq!(
+            links_of(&doc, "p1"),
+            vec![("the request".to_string(), Some(new.to_string()), None)]
+        );
+    }
+    // A link put on text outside every link takes nothing from a link after it.
+    let mut doc = one_link(" w:tooltip=\"The draft\"", &styled("the request"));
+    run(
+        &mut doc,
+        r#"{"op":"link","ref":"p1","find":"See","url":"https://example.com/see"}"#,
+    );
+    accept_all(&mut doc);
+    assert_eq!(body_xml(&doc).matches("w:tooltip=").count(), 1);
+}
+
+#[test]
+fn a_positional_tab_is_refused_and_an_ordinary_tab_is_written_again() {
+    let ptab = "<w:r><w:t>a</w:t><w:ptab w:relativeTo=\"margin\" w:alignment=\"right\" w:leader=\"none\"/><w:t>b</w:t></w:r>";
+    let mut doc = one_link("", ptab);
+    let before = body_xml(&doc);
+    let e = fails(
+        &mut doc,
+        r#"{"op":"link","ref":"p1","url":"https://example.com/new"}"#,
+    );
+    assert_eq!(e.code(), ErrorCode::Unsupported, "{e}");
+    assert_eq!(body_xml(&doc), before);
+    let mut doc = one_link("", "<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t></w:r>");
+    run(
+        &mut doc,
+        r#"{"op":"link","ref":"p1","url":"https://example.com/new"}"#,
+    );
+    accept_all(&mut doc);
+    assert_eq!(final_text(&doc, "p1"), "See a\tb");
+}
+
+#[test]
+fn an_address_set_and_changed_in_one_edit_leaves_only_the_last() {
+    let ops = r#"{"op":"link","ref":"p3","find":"Plain","url":"https://example.com/a"},{"op":"link","ref":"p3","find":"Plain","url":"https://example.com/b"},{"op":"link","ref":"p3","find":"Plain","url":"https://example.com/c"}"#;
+    for tracked in [true, false] {
+        let mut doc = document();
+        if tracked {
+            run(&mut doc, ops);
+        } else {
+            edit_with(&mut doc, ops, Edit::untracked);
+        }
+        let ext = externals(&doc);
+        assert!(
+            ext.contains(&"https://example.com/c".to_string()),
+            "{ext:?}"
+        );
+        assert!(
+            !ext.iter().any(|u| u.ends_with("/a") || u.ends_with("/b")),
+            "{ext:?}"
+        );
+    }
+}
+
+#[test]
+fn a_field_names_a_quoted_path_with_its_backslashes() {
+    let field = |instr: &str| {
+        px(&format!(
+            "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{instr}</w:instrText></w:r>\
+             <w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>",
+            styled("link")
+        ))
+    };
+    let body = [
+        field(r#" HYPERLINK "\\\\server\\share\\a b.docx" \o "The tip" "#),
+        field(r#" HYPERLINK "C:\\Work\\a.docx" "#),
+        field(r#" HYPERLINK \l "target" "#),
+    ]
+    .concat();
+    let doc = Document::open(Fixture::new(&body).bytes(), &OpenOptions::default()).unwrap();
+    let seen: Vec<_> = doc
+        .links(&Scope::Auto)
+        .unwrap()
+        .links
+        .into_iter()
+        .map(|l| (l.url, l.anchor, l.field))
+        .collect();
+    assert_eq!(
+        seen,
+        vec![
+            (Some(r"\\server\share\a b.docx".to_string()), None, true),
+            (Some(r"C:\Work\a.docx".to_string()), None, true),
+            (None, Some("target".to_string()), true),
+        ]
+    );
+    assert!(crate::wordml::same_link_address(
+        r"\\server\share\a b.docx",
+        "file://server/share/a%20b.docx"
+    ));
+}

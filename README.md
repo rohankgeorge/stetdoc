@@ -199,6 +199,8 @@ stetdoc view contract.docx --find 'net 30' --find 'governing law'
 # Writes contract.edited.docx. The old text must appear once, or nothing changes.
 stetdoc replace contract.docx 'net 30' 'net 45'
 stetdoc comment contract.edited.docx 'Liability Cap' 'Is this mutual?' --in-place
+# Every link to the old file points to the new one, as tracked changes.
+stetdoc relink contract.edited.docx 'Drafts/terms v1.docx' 'Drafts/terms v2.docx' --all --in-place
 # A redline of any two versions.
 stetdoc compare old.docx new.docx -o redline.docx
 ```
@@ -217,7 +219,7 @@ stetdoc check contract.stet         # the redline pack will write, validated
 stetdoc pack contract.stet          # writes contract.edited.docx with real tracked changes
 ```
 
-Inserting paragraphs, rows and cross-references, formatting, filling a template's placeholders, and accepting or
+Inserting paragraphs, rows, cross-references and links, formatting, filling a template's placeholders, and accepting or
 rejecting revisions go to `stetdoc edit` as a batch of [operations](docs/reference/operations.md). [How stetdoc works](docs/concepts.md) explains working copies,
 refs, base tokens and receipts. The [CLI reference](docs/reference/cli.md) lists every command and flag, such as
 `--clause`, `--range`, `--all` and `--manual`, with examples that run as tests.
